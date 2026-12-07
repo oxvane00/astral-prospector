@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTRAL PROSPECTOR — Survey the Veridian Reach</title>
+<style>
+  :root {
+    --cyan: #59d8ff;
+    --green: #7dffb0;
+    --amber: #ffd76a;
+    --red: #ff6a5a;
+    --panel: rgba(4, 12, 24, 0.78);
+    --line: rgba(120, 180, 230, 0.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04060f; }
+  body { font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace; color: #dfeaff; }
+  #game { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+
+  #hud {
+    position: fixed; top: 10px; right: 16px; z-index: 5;
+  }
+  #mute-btn {
+    background: var(--panel); color: #dfeaff; border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  #mute-btn:hover { border-color: var(--cyan); }
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(4, 10, 24, 0.55), rgba(2, 4, 10, 0.88));
+    text-align: center; padding: 20px;
+  }
+  .hidden { display: none !important; }
+  .big-title {
+    font-size: 54px; letter-spacing: 10px; color: #fff;
+    text-shadow: 0 0 24px rgba(89, 216, 255, 0.8), 0 0 60px rgba(89, 216, 255, 0.4);
+  }
+  .subtitle { color: var(--cyan); letter-spacing: 4px; font-size: 15px; margin-top: 8px; }
+  .desc { color: #b8cce4; font-size: 14px; line-height: 1.7; max-width: 620px; margin-top: 22px; }
+  .controls { color: #8fa8c8; font-size: 13px; line-height: 1.9; margin-top: 18px; }
+  .controls b { color: #fff; }
+  .big-btn {
+    margin-top: 26px; padding: 13px 34px; font: inherit; font-size: 16px; letter-spacing: 2px;
+    color: #04101c; background: var(--cyan); border: none; border-radius: 8px; cursor: pointer;
+  }
+  .big-btn:hover { background: #8fe6ff; }
+  .fine { color: #6a80a0; font-size: 11px; margin-top: 18px; }
+
+  #shop .panel, #end-screen .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px 28px; max-width: 560px; width: 92%;
+  }
+  #shop h2, #end-screen h2 { color: var(--cyan); letter-spacing: 3px; font-size: 20px; margin-bottom: 6px; }
+  #shop-credits { color: var(--amber); font-size: 13px; margin-bottom: 14px; }
+  #shop-list { display: flex; flex-direction: column; gap: 8px; }
+  .shop-btn {
+    font: inherit; font-size: 13px; text-align: left; padding: 10px 14px;
+    background: rgba(89, 216, 255, 0.08); color: #dfeaff;
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .shop-btn:hover:not(:disabled) { border-color: var(--cyan); background: rgba(89, 216, 255, 0.16); }
+  .shop-btn:disabled { opacity: 0.38; cursor: default; }
+  #shop-close { margin-top: 16px; }
+  #end-title { font-size: 34px; letter-spacing: 6px; }
+  #end-text { color: #b8cce4; font-size: 14px; line-height: 1.7; margin-top: 12px; }
+  #end-stats { color: var(--amber); font-size: 13px; margin-top: 14px; line-height: 1.7; }
+  #debug { position: fixed; left: 0; bottom: 0; z-index: 50; font-size: 10px; color: #335; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <button id="mute-btn">🔊 Sound on</button>
+</div>
+
+<div id="title-screen" class="overlay">
+  <div class="big-title">ASTRAL PROSPECTOR</div>
+  <div class="subtitle">A SURVEY OF THE VERIDIAN REACH</div>
+  <div class="desc">
+    You are the pilot of the survey ship <b style="color:#fff">Kestrel</b>, alone in an unmapped
+    star system. Chart all six planets, mine the asteroid belt, scan the anomalies,
+    and gather <b style="color:#fff">Xenocrystal</b> to charge your jump drive home.
+    Mind your fuel — the only dock is Haven Port, and the star bites.
+  </div>
+  <div class="controls">
+    <b>W A S D / arrows</b> — thrust &amp; steer &nbsp;·&nbsp; <b>E</b> — hold to scan / mine, press to dock &amp; salvage<br>
+    <b>Click space</b> — autopilot waypoint &nbsp;·&nbsp; <b>M</b> — star map &nbsp;·&nbsp; <b>P</b> — pause &nbsp;·&nbsp; <b>U</b> — sound
+  </div>
+  <button id="title-start" class="big-btn">▶ &nbsp;LAUNCH</button>
+  <div class="fine">An original game — all art, sound and names made for this entry. No network needed.</div>
+</div>
+
+<div id="shop" class="overlay hidden">
+  <div class="panel">
+    <h2>HAVEN PORT</h2>
+    <div id="shop-credits"></div>
+    <div id="shop-list"></div>
+    <button id="shop-close" class="big-btn" style="margin-top:16px">Undock (Esc)</button>
+  </div>
+</div>
+
+<div id="end-screen" class="overlay hidden">
+  <div class="panel">
+    <h2 id="end-title"></h2>
+    <div id="end-text"></div>
+    <div id="end-stats"></div>
+    <button id="end-restart" class="big-btn">↻ &nbsp;FLY AGAIN</button>
+  </div>
+</div>
+
+<div id="debug"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
